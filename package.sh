@@ -3,7 +3,7 @@
 # Needs: g++, rc, xres (Haiku tools of the V), pkg-config vos, and the haiway-server binary (HAIWAY_SERVER=path).
 set -e
 cd "$(dirname "$0")"
-ver=${VERSION:-1.0.0-1}
+ver=${VERSION:-1.0.0-2}
 hver=${HAIWAY_VERSION:-1.0.0+git089893b-1}
 vos=$(dpkg-query -W -f='${Version}' vos)
 mkdir -p build
@@ -43,7 +43,15 @@ rm -rf "$root"
 # --- firefox-haiway
 root=$(mktemp -d); trap 'rm -rf "$root"' EXIT; chmod 755 "$root"
 mkdir -p "$root/DEBIAN" "$root/usr/bin" "$root/usr/share/firefox-haiway" "$root/system/apps" \
-	"$root/system/data/deskbar/menu/Applications"
+	"$root/system/data/deskbar/menu/Applications" "$root/usr/share/vos/bundle-recipes"
+# vos-bundle applies this setup recipe (data, not code) after the files are in: a .deb carries no file attributes
+# and the icon, signature and file types of the application come back from its resources
+cat > "$root/usr/share/vos/bundle-recipes/firefox-haiway" <<'END'
+# The icon, the signature and the types (web pages and links) of the Firefox-haiway application, from its resources.
+resattr /system/apps/Firefox-haiway
+mimeset /system/apps/Firefox-haiway
+END
+chmod 644 "$root/usr/share/vos/bundle-recipes/firefox-haiway"
 install -m 755 firefox-haiway "$root/usr/bin/firefox-haiway"
 install -m 644 firefox.hvif "$root/usr/share/firefox-haiway/firefox.hvif"
 install -m 755 build/Firefox-haiway "$root/system/apps/Firefox-haiway"

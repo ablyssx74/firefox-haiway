@@ -53,7 +53,6 @@ which writes both `.deb` files to `build/`.
 
 ## Notes
 
-- The Firefox-haiway application's icon and file types are copied from its resources by `resattr`; `vos-bundle` does not
-  do that for a bundle without a recipe yet, so run `resattr -O -o /system/apps/Firefox-haiway /system/apps/Firefox-haiway; mimeset -f /system/apps/Firefox-haiway`
-  once after installing.
+- The Firefox-haiway application gets its icon and file types from a setup recipe that `vos-bundle` applies after the
+  files are in (`/usr/share/vos/bundle-recipes/firefox-haiway`, part of the package).
 - Not tried on Haiku.
