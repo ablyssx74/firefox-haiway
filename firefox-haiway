@@ -1,0 +1,125 @@
+#!/bin/sh
+# Firefox-haiway: Firefox on Wayland, drawn by HaiWay (Vitruvian's Wayland window server).
+#
+# Firefox itself is not part of the package: the first time this runs it downloads Mozilla's own Firefox (about 90 MB,
+# checked against Mozilla's published SHA-512) into  <data folder>/firefox-haiway/firefox  and runs it from there.
+# It gets a HaiWay of its own (a copy of haiway-server named "Firefox", which is what the Deskbar and the dock list),
+# so it does not depend on another program.
+#
+# Usage:  firefox-haiway [address or file ...]     open a page (in the Firefox that is open already, if there is one)
+#         firefox-haiway --update                  download the newest Firefox again
+#         firefox-haiway --version                 which Firefox is installed
+# Environment:  HAIWAY_SERVER        another haiway-server to use (for trying a build)
+#               FIREFOX_HAIWAY_LANG  Firefox's language for the download (default en-US)
+#               FIREFOX_HAIWAY_DIR   where Firefox is kept (default: <data folder>/firefox-haiway)
+# Remove the folder to remove the downloaded Firefox. Your profile is kept by Firefox in its usual place.
+
+data=${FIREFOX_HAIWAY_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/firefox-haiway}
+cache=${XDG_CACHE_HOME:-$HOME/.cache}/firefox-haiway
+firefox="$data/firefox/firefox"
+lang=${FIREFOX_HAIWAY_LANG:-en-US}
+mirror=https://download-installer.cdn.mozilla.net/pub/firefox/releases
+latest="https://download.mozilla.org/?product=firefox-latest-ssl&os=linux64&lang=$lang"
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+
+server=${HAIWAY_SERVER:-/usr/lib/haiway/haiway-server}
+[ -x "$server" ] || server=/usr/lib/vos-wine/haiway-server
+[ -x "$server" ] || server=/system/lib/vos-wine/haiway-server
+
+tell() {	# a note in the corner of the screen
+	notify --type information --app "Firefox-haiway" --title "Firefox-haiway" "$1" >/dev/null 2>&1 || true
+}
+fail() {	# something that stops it
+	notify --type error --app "Firefox-haiway" --title "Firefox-haiway" "$1" >/dev/null 2>&1 || echo "firefox-haiway: $1" >&2
+	exit 1
+}
+
+download() {
+	command -v curl >/dev/null || fail "curl is missing."
+	mkdir -p "$data" || fail "Cannot make $data."
+	# one download at a time
+	exec 9>"$data/.lock"
+	flock 9 2>/dev/null
+	if [ -x "$firefox" ] && [ "${1:-}" != update ]; then return 0; fi	# another one has finished it
+
+	tell "Looking for the newest Firefox ..."
+	url=$(curl -fsSI -o /dev/null -w '%{redirect_url}' "$latest") || fail "Cannot reach Mozilla's download server."
+	case "$url" in
+	"$mirror"/*/linux-x86_64/*/firefox-*.tar.*) ;;
+	*) fail "Mozilla's server gave an address that was not expected." ;;
+	esac
+	version=$(printf '%s' "$url" | sed -n 's|.*/releases/\([^/]*\)/linux-x86_64/.*|\1|p')
+	file=${url##*/}
+	path=${url#"$mirror"/$version/}
+	if [ -x "$firefox" ] && [ "$(cat "$data/version" 2>/dev/null)" = "$version" ]; then
+		tell "Firefox $version is the newest."
+		return 0
+	fi
+
+	work="$data/download.$$"
+	rm -rf "$work"; mkdir -p "$work" || fail "Cannot make $work."
+	trap 'rm -rf "$work"' EXIT
+	tell "Downloading Firefox $version (about 90 MB) ..."
+	curl -fsSL -o "$work/$file" "$url" || fail "The download of Firefox $version failed."
+	sums=$(curl -fsSL "$mirror/$version/SHA512SUMS") || fail "Cannot get the checksums of Firefox $version."
+	want=$(printf '%s\n' "$sums" | awk -v p="$path" '$2 == p { print $1 }' | head -1)
+	[ -n "$want" ] || fail "Mozilla lists no checksum for $path."
+	have=$(sha512sum "$work/$file" | awk '{ print $1 }')
+	[ "$want" = "$have" ] || fail "Firefox $version does not match Mozilla's checksum. It was not installed."
+	mkdir "$work/x" && tar -C "$work/x" -xf "$work/$file" || fail "Firefox $version could not be unpacked."
+	[ -x "$work/x/firefox/firefox" ] || fail "The download holds no Firefox."
+	rm -rf "$data/firefox.old"
+	[ ! -d "$data/firefox" ] || mv "$data/firefox" "$data/firefox.old"
+	mv "$work/x/firefox" "$data/firefox" || fail "Cannot put Firefox in place."
+	rm -rf "$data/firefox.old"
+	printf '%s\n' "$version" > "$data/version"
+	rm -rf "$work"; trap - EXIT
+	tell "Firefox $version is installed."
+}
+
+case "${1:-}" in
+--version)
+	[ -x "$firefox" ] && echo "Firefox $(cat "$data/version" 2>/dev/null) in $data/firefox" || echo "Firefox is not downloaded yet."
+	exit 0 ;;
+--update)
+	download update
+	exit 0 ;;
+esac
+
+[ -x "$server" ] || fail "HaiWay is not installed. Install the haiway package."
+[ -x "$firefox" ] || download
+
+# Defaults for this Firefox (the user can still change them in Settings). Smooth scrolling is off: on some graphics
+# cards (NVIDIA) it stutters through HaiWay.
+prefs="$data/firefox/defaults/pref/firefox-haiway.js"
+if [ -d "$data/firefox/defaults/pref" ] && [ ! -f "$prefs" ]; then
+	printf '%s\n' '// written by firefox-haiway; delete this file for the Firefox defaults' \
+		'pref("general.smoothScroll", false);' > "$prefs"
+fi
+
+# a Firefox already open
+running=$(pgrep -u "$(id -u)" -x firefox-bin | head -1)
+if [ -n "$running" ]; then
+	# started by this script: it knows its Wayland socket
+	display=$(tr '\0' '\n' < "/proc/$running/environ" 2>/dev/null | sed -n 's/^WAYLAND_DISPLAY=//p' | head -1)
+	if [ -n "$display" ] && [ -S "$XDG_RUNTIME_DIR/$display" ]; then
+		export WAYLAND_DISPLAY="$display" GDK_BACKEND=wayland MOZ_ENABLE_WAYLAND=1
+		exec "$firefox" "$@"
+	fi
+	# an X11 Firefox would only be given another window
+	exec alert --info "Quit Firefox first, then open Firefox-haiway again." "OK"
+fi
+
+mkdir -p "$cache" || exit 1
+if ! cmp -s "$server" "$cache/Firefox"; then
+	cp "$server" "$cache/Firefox.new" && mv -f "$cache/Firefox.new" "$cache/Firefox" || exit 1
+fi
+# the copy is what the Deskbar and the dock list, so it gets Firefox's icon
+if [ -f /usr/share/firefox-haiway/firefox.hvif ]; then
+	addattr -c VICN -f /usr/share/firefox-haiway/firefox.hvif BEOS:ICON "$cache/Firefox" >/dev/null 2>&1
+	addattr -t mime BEOS:TYPE application/x-vnd.Be-elfexecutable "$cache/Firefox" >/dev/null 2>&1
+fi
+# the desktop draws the window frame (title bar and buttons), as for the other programs; without it Firefox draws none
+# when it is started from the dock or a launcher that has no session settings
+export GDK_BACKEND=wayland MOZ_ENABLE_WAYLAND=1 MOZ_GTK_TITLEBAR_DECORATION="${MOZ_GTK_TITLEBAR_DECORATION:-system}"
+exec "$cache/Firefox" "$firefox" "$@"
