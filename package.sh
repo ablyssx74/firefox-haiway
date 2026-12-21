@@ -3,7 +3,7 @@
 # Needs: g++, rc, xres (Haiku tools of the V), pkg-config vos, and the haiway-server binary (HAIWAY_SERVER=path).
 set -e
 cd "$(dirname "$0")"
-ver=${VERSION:-1.0.0-2}
+ver=${VERSION:-1.0.0-3}
 hver=${HAIWAY_VERSION:-1.0.0+git089893b-1}
 vos=$(dpkg-query -W -f='${Version}' vos)
 mkdir -p build
@@ -67,7 +67,7 @@ Package: firefox-haiway
 Version: $ver
 Architecture: amd64
 Maintainer: ablyssx74 <noreply@users.noreply.github.com>
-Depends: vos (>= 0.7.0+git250), vos (<< 0.8~), haiway, curl, xz-utils, ca-certificates
+Depends: vos (>= 0.7.0+git250), vos (<< 0.8~), haiway, curl, xz-utils, ca-certificates, pipewire-pulse
 Section: web
 Priority: optional
 Description: Firefox on Wayland for Vitruvian, drawn by HaiWay
