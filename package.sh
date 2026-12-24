@@ -19,6 +19,8 @@ xres -o build/Firefox-haiway build/launcher.rsrc
 root=$(mktemp -d); trap 'rm -rf "$root"' EXIT; chmod 755 "$root"
 mkdir -p "$root/DEBIAN" "$root/usr/lib/haiway"
 install -m 755 "$HAIWAY_SERVER" "$root/usr/lib/haiway/haiway-server"
+# HaiWay is X547's, under the MIT license: its notice goes with every copy
+install -Dm644 haiway-LICENSE.md "$root/usr/share/doc/haiway/copyright"
 cat > "$root/DEBIAN/postinst" <<'END'
 #!/bin/sh
 # a .deb carries no file attributes: the icon comes back from the resources
@@ -53,6 +55,7 @@ mimeset /system/apps/Firefox-haiway
 END
 chmod 644 "$root/usr/share/vos/bundle-recipes/firefox-haiway"
 install -m 755 firefox-haiway "$root/usr/bin/firefox-haiway"
+install -Dm644 LICENSE "$root/usr/share/doc/firefox-haiway/copyright"
 install -m 644 firefox.hvif "$root/usr/share/firefox-haiway/firefox.hvif"
 install -m 755 build/Firefox-haiway "$root/system/apps/Firefox-haiway"
 ln -s ../../../../apps/Firefox-haiway "$root/system/data/deskbar/menu/Applications/Firefox-haiway"

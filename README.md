@@ -56,3 +56,9 @@ which writes both `.deb` files to `build/`.
 - The Firefox-haiway application gets its icon and file types from a setup recipe that `vos-bundle` applies after the
   files are in (`/usr/share/vos/bundle-recipes/firefox-haiway`, part of the package).
 - Not tried on Haiku.
+
+## License
+
+The launcher, the script and the packaging are under the MIT license ([LICENSE](LICENSE)). HaiWay is
+[X547's wayland-server](https://github.com/X547/wayland-server), also MIT ([haiway-LICENSE.md](haiway-LICENSE.md)).
+Firefox is not part of the package; its name and logo are Mozilla's trademarks.
