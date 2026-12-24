@@ -4,7 +4,7 @@
 set -e
 cd "$(dirname "$0")"
 ver=${VERSION:-1.0.0-4}
-hver=${HAIWAY_VERSION:-1.0.1+git0a623a5-2}
+hver=${HAIWAY_VERSION:-1.0.1+gitb0f6308-1}
 vos=$(dpkg-query -W -f='${Version}' vos)
 mkdir -p build
 [ -n "${HAIWAY_SERVER:-}" ] && [ -x "$HAIWAY_SERVER" ] || { echo "set HAIWAY_SERVER=path of haiway-server" >&2; exit 1; }
