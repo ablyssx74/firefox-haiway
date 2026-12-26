@@ -30,16 +30,27 @@ tell() {	# a note in the corner of the screen
 	notify --type information --app "Firefox-haiway" --title "Firefox-haiway" "$1" >/dev/null 2>&1 || true
 }
 fail() {	# something that stops it
+	# at the first download: a window that stays, with another try
+	if [ -n "$window" ]; then
+		popup_close
+		case $(alert --warning "$1 Check your internet connection and try again." "Cancel" "Try again" 2>/dev/null) in
+		"Try again") exit 3 ;;
+		Cancel) exit 1 ;;
+		esac
+	fi
 	notify --type error --app "Firefox-haiway" --title "Firefox-haiway" "$1" >/dev/null 2>&1 || echo "firefox-haiway: $1" >&2
 	exit 1
 }
 
 # The window shown while Firefox is fetched for the first time. It closes by itself; "Cancel" stops the download.
 popup=
+window=	# set at the first download
 popup_open() {
 	command -v alert >/dev/null || return 0
+	window=1
 	(
-		trap 'kill $a 2>/dev/null; exit 0' TERM
+		# $! and not $a: the signal may come before $a is set
+		trap 'kill $! 2>/dev/null; exit 0' TERM
 		alert --info "Downloading Firefox (about 90 MB) from Mozilla. It starts by itself when the download is done." \
 			"Cancel" > "$work/answer" 2>/dev/null &
 		a=$!
@@ -68,13 +79,13 @@ download() {
 	# one download at a time
 	exec 9>"$data/.lock"
 	# (opened again while it is being fetched: the first one starts Firefox)
-	if [ -x "$firefox" ]; then flock 9; else flock -n 9 || exit 0; fi
+	if [ -x "$firefox" ]; then flock 9; else flock -n 9 || exit 2; fi
 	if [ -x "$firefox" ] && [ "${1:-}" != update ]; then return 0; fi	# another one has finished it
 
 	work="$data/download.$$"
 	rm -rf "$work"; mkdir -p "$work" || fail "Cannot make $work."
 	trap 'popup_close; rm -rf "$work"' EXIT
-	trap 'kill $job 2>/dev/null; tell "The download was cancelled."; exit 0' INT TERM
+	trap 'kill $job 2>/dev/null; tell "The download was cancelled."; exit 2' INT TERM
 	[ -x "$firefox" ] || popup_open
 
 	tell "Looking for the newest Firefox ..."
@@ -120,10 +131,20 @@ case "${1:-}" in
 --update)
 	download update
 	exit 0 ;;
+--fetch)	# used below: the first download, in a process of its own so that it can be tried again
+	download
+	exit 0 ;;
 esac
 
 [ -x "$server" ] || fail "HaiWay is not installed. Install the haiway package."
-[ -x "$firefox" ] || download
+while [ ! -x "$firefox" ]; do
+	sh "$0" --fetch
+	case $? in
+	0) break ;;
+	3) ;;	# "Try again"
+	*) exit 0 ;;	# cancelled, failed, or another one is at it
+	esac
+done
 
 # Defaults for this Firefox (the user can still change them in Settings). Smooth scrolling is off: on some graphics
 # cards (NVIDIA) it stutters through HaiWay.
