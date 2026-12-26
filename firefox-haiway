@@ -34,13 +34,48 @@ fail() {	# something that stops it
 	exit 1
 }
 
+# The window shown while Firefox is fetched for the first time. It closes by itself; "Cancel" stops the download.
+popup=
+popup_open() {
+	command -v alert >/dev/null || return 0
+	(
+		trap 'kill $a 2>/dev/null; exit 0' TERM
+		alert --info "Downloading Firefox (about 90 MB) from Mozilla. It starts by itself when the download is done." \
+			"Cancel" > "$work/answer" 2>/dev/null &
+		a=$!
+		wait $a
+		# only the button cancels: an alert that could not be shown must not stop the download
+		[ "$(cat "$work/answer" 2>/dev/null)" = Cancel ] && kill -TERM $$
+	) 9>&- &
+	popup=$!
+}
+popup_close() {
+	[ -z "$popup" ] || kill $popup 2>/dev/null
+	popup=
+}
+
+# In the background, so that "Cancel" takes effect at once.
+job=
+run() {
+	"$@" 9>&- &
+	job=$!
+	wait $job
+}
+
 download() {
 	command -v curl >/dev/null || fail "curl is missing."
 	mkdir -p "$data" || fail "Cannot make $data."
 	# one download at a time
 	exec 9>"$data/.lock"
-	flock 9 2>/dev/null
+	# (opened again while it is being fetched: the first one starts Firefox)
+	if [ -x "$firefox" ]; then flock 9; else flock -n 9 || exit 0; fi
 	if [ -x "$firefox" ] && [ "${1:-}" != update ]; then return 0; fi	# another one has finished it
+
+	work="$data/download.$$"
+	rm -rf "$work"; mkdir -p "$work" || fail "Cannot make $work."
+	trap 'popup_close; rm -rf "$work"' EXIT
+	trap 'kill $job 2>/dev/null; tell "The download was cancelled."; exit 0' INT TERM
+	[ -x "$firefox" ] || popup_open
 
 	tell "Looking for the newest Firefox ..."
 	url=$(curl -fsSI -o /dev/null -w '%{redirect_url}' "$latest") || fail "Cannot reach Mozilla's download server."
@@ -53,27 +88,28 @@ download() {
 	path=${url#"$mirror"/$version/}
 	if [ -x "$firefox" ] && [ "$(cat "$data/version" 2>/dev/null)" = "$version" ]; then
 		tell "Firefox $version is the newest."
+		rm -rf "$work"; trap - EXIT INT TERM
+		exec 9>&-
 		return 0
 	fi
 
-	work="$data/download.$$"
-	rm -rf "$work"; mkdir -p "$work" || fail "Cannot make $work."
-	trap 'rm -rf "$work"' EXIT
 	tell "Downloading Firefox $version (about 90 MB) ..."
-	curl -fsSL -o "$work/$file" "$url" || fail "The download of Firefox $version failed."
+	run curl -fsSL -o "$work/$file" "$url" || fail "The download of Firefox $version failed."
 	sums=$(curl -fsSL "$mirror/$version/SHA512SUMS") || fail "Cannot get the checksums of Firefox $version."
 	want=$(printf '%s\n' "$sums" | awk -v p="$path" '$2 == p { print $1 }' | head -1)
 	[ -n "$want" ] || fail "Mozilla lists no checksum for $path."
 	have=$(sha512sum "$work/$file" | awk '{ print $1 }')
 	[ "$want" = "$have" ] || fail "Firefox $version does not match Mozilla's checksum. It was not installed."
-	mkdir "$work/x" && tar -C "$work/x" -xf "$work/$file" || fail "Firefox $version could not be unpacked."
+	mkdir "$work/x" && run tar -C "$work/x" -xf "$work/$file" || fail "Firefox $version could not be unpacked."
 	[ -x "$work/x/firefox/firefox" ] || fail "The download holds no Firefox."
 	rm -rf "$data/firefox.old"
 	[ ! -d "$data/firefox" ] || mv "$data/firefox" "$data/firefox.old"
 	mv "$work/x/firefox" "$data/firefox" || fail "Cannot put Firefox in place."
 	rm -rf "$data/firefox.old"
 	printf '%s\n' "$version" > "$data/version"
-	rm -rf "$work"; trap - EXIT
+	popup_close
+	rm -rf "$work"; trap - EXIT INT TERM
+	exec 9>&-	# Firefox is started from here and must not keep the lock
 	tell "Firefox $version is installed."
 }
 

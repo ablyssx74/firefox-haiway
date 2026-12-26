@@ -14,7 +14,8 @@ Two packages:
 
 Firefox itself is not in the package. The first time it starts, `firefox-haiway` downloads Mozilla's own Firefox
 (about 90 MB), checks it against Mozilla's published SHA-512 and unpacks it into the user's data folder
-(`~/config/data/firefox-haiway` on V\OS), and runs it from there.
+(`~/config/data/firefox-haiway` on V\OS), and runs it from there. A window says so while it downloads; it closes by
+itself, and its **Cancel** button stops the download.
 
 ## Install
 
