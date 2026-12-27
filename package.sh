@@ -3,8 +3,8 @@
 # Needs: g++, rc, xres (Haiku tools of the V), pkg-config vos, and the haiway-server binary (HAIWAY_SERVER=path).
 set -e
 cd "$(dirname "$0")"
-ver=${VERSION:-1.0.0-7}
-hver=${HAIWAY_VERSION:-1.0.2+git0d647ec-1}
+ver=${VERSION:-1.0.0-8}
+hver=${HAIWAY_VERSION:-1.0.3+git9a9c0f7-1}
 vos=$(dpkg-query -W -f='${Version}' vos)
 mkdir -p build
 [ -n "${HAIWAY_SERVER:-}" ] && [ -x "$HAIWAY_SERVER" ] || { echo "set HAIWAY_SERVER=path of haiway-server" >&2; exit 1; }

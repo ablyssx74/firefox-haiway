@@ -40,8 +40,7 @@ Environment: `FIREFOX_HAIWAY_LANG` (Firefox's language for the download, default
 (where Firefox is kept), `HAIWAY_SERVER` (another haiway-server, to try a build). Delete the data folder to remove the
 downloaded Firefox.
 
-Defaults it sets: the desktop draws the window frame (`MOZ_GTK_TITLEBAR_DECORATION=system`) and smooth scrolling is
-off (`general.smoothScroll`; change it in Firefox's settings). It starts Firefox with `GDK_BACKEND=wayland`.
+Defaults it sets: the desktop draws the window frame (`MOZ_GTK_TITLEBAR_DECORATION=system`). It starts Firefox with `GDK_BACKEND=wayland`.
 
 ## Build
 

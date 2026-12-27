@@ -146,14 +146,6 @@ while [ ! -x "$firefox" ]; do
 	esac
 done
 
-# Defaults for this Firefox (the user can still change them in Settings). Smooth scrolling is off: on some graphics
-# cards (NVIDIA) it stutters through HaiWay.
-prefs="$data/firefox/defaults/pref/firefox-haiway.js"
-if [ -d "$data/firefox/defaults/pref" ] && [ ! -f "$prefs" ]; then
-	printf '%s\n' '// written by firefox-haiway; delete this file for the Firefox defaults' \
-		'pref("general.smoothScroll", false);' > "$prefs"
-fi
-
 # a Firefox already open
 running=$(pgrep -u "$(id -u)" -x firefox-bin | head -1)
 if [ -n "$running" ]; then
